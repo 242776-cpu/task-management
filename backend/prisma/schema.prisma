@@ -1,0 +1,271 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  DEPARTMENT_HEAD
+  EMPLOYEE
+}
+
+enum TaskStatus {
+  BACKLOG
+  PENDING
+  IN_PROGRESS
+  IN_REVIEW
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id                   String          @id @default(cuid())
+  name                 String
+  email                String          @unique
+  password             String?
+  role                 Role            @default(EMPLOYEE)
+  departmentId         String?
+  department           Department?     @relation(fields: [departmentId], references: [id])
+  headedDepartments    Department[]    @relation("departmentheads")
+  assignedHeadTasks    Task[]          @relation("AssignedHead")
+  assignedEmployeeTasks Task[]         @relation("AssignedEmployee")
+  assignedTasks        Task[]         @relation("TaskAssignedEmployees")
+  comments             TaskComment[]
+  activities           TaskActivity[]
+  requestedModifications TaskModification[]
+  requirements         TaskRequirement[]
+  workLogs             TaskWorkLog[]
+  notifications        Notification[]
+  uploadedVideos       TaskVideo[]
+  uploadedImages       TaskImage[]
+  uploadedDocuments    TaskDocument[]
+  taskDescriptions     TaskEmployeeDescription[]
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+}
+
+model Department {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  iconUrl        String?
+  users          User[]
+  heads          User[]   @relation("departmentheads")
+  assignedTasks  Task[]   @relation("AssignedDepartment")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Task {
+  id                   String        @id @default(cuid())
+  title                String
+  description          String?
+  status               TaskStatus    @default(PENDING)
+  priority             TaskPriority  @default(MEDIUM)
+  dueDate              DateTime?
+  assignedDepartmentId String?
+  assignedDepartment   Department?   @relation("AssignedDepartment", fields: [assignedDepartmentId], references: [id])
+  assignedHeadId       String?
+  assignedHead         User?         @relation("AssignedHead", fields: [assignedHeadId], references: [id])
+  assignedEmployeeId   String?
+  assignedEmployee     User?         @relation("AssignedEmployee", fields: [assignedEmployeeId], references: [id])
+  assignedEmployees    User[]        @relation("TaskAssignedEmployees")
+  subtasks             TaskSubtask[]
+  comments             TaskComment[]
+  activities           TaskActivity[]
+  modifications        TaskModification[]
+  requirements         TaskRequirement[]
+  workLogs             TaskWorkLog[]
+  videos               TaskVideo[]
+  images               TaskImage[]
+  documents            TaskDocument[]
+  employeeDescriptions TaskEmployeeDescription[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@index([assignedDepartmentId])
+}
+
+model TaskSubtask {
+  id          String   @id @default(cuid())
+  title       String
+  isCompleted Boolean  @default(false)
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  content   String
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskActivity {
+  id        String   @id @default(cuid())
+  action    String
+  details   String?
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model TaskModification {
+  id             String   @id @default(cuid())
+  modificationNo Int
+  title          String?
+  description    String
+  status         String   @default("PENDING")
+  taskId         String
+  task           Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  requestedById  String?
+  requestedBy    User?    @relation(fields: [requestedById], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskRequirement {
+  id          String   @id @default(cuid())
+  note        String
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskWorkLog {
+  id          String   @id @default(cuid())
+  summary     String
+  details     String?
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId    String?
+  type      String   // "TASK_ASSIGNED", "TASK_OVERDUE", etc.
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model TaskVideo {
+  id           String   @id @default(cuid())
+  taskId       String
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  title        String?
+  fileName     String
+  fileUrl      String
+  fileSize     Int?
+  mimeType     String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([uploadedById])
+}
+
+model TaskImage {
+  id           String   @id @default(cuid())
+  taskId       String
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  title        String?
+  fileName     String
+  fileUrl      String
+  fileSize     Float?
+  mimeType     String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([uploadedById])
+}
+
+model TaskDocument {
+  id           String   @id @default(cuid())
+  taskId       String
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  title        String?
+  fileName     String
+  fileUrl      String
+  fileSize     Float?
+  mimeType     String?
+  docType      String?  // WORD or PPT
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([uploadedById])
+}
+
+model TaskEmployeeDescription {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+
