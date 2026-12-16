@@ -10,7 +10,7 @@ This archive contains the current React frontend and NestJS backend with the aut
 
 ## 1. Configure PostgreSQL
 
-Create a PostgreSQL database, for example `task_management`.
+Create a PostgreSQL database, for example `task_management`..
 
 Copy `backend/.env.example` to `backend/.env` and set:
 
